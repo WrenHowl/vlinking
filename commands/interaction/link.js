@@ -1,9 +1,8 @@
 const { MessageFlags, EmbedBuilder, ButtonStyle } = require('discord.js');
-const { SlashCommandBuilder, ActionRowBuilder } = require('@discordjs/builders');
+const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder } = require('@discordjs/builders');
 const { bot, db } = require('../../index');
 const { endpoint, userAgent } = require('../../events/default/clientReady');
 const { authToken } = require('../../data/authToken.json');
-const { ButtonBuilder } = require('@discordjs/builders');
 
 module.exports = {
     data: new SlashCommandBuilder()

@@ -3,9 +3,10 @@ const fs = require('node:fs').promises;
 const readline = require('node:readline');
 const { vrchat } = require('../../config/secret.json');
 const { bot } = require('../../index');
-const { authToken, twofaToken } = require('../../data/authToken.json')
+let { authToken, twofaToken } = require('../../data/authToken.json')
 
 const endpoint = 'https://api.vrchat.cloud/api/1';
+const pipeline = 'wss://pipeline.vrchat.cloud';
 const userAgent = 'VLinking/0.0.1';
 
 module.exports = {
@@ -24,11 +25,13 @@ module.exports = {
             }
 
             bot.user.setStatus(botStatus)
-            return bot.user.setActivity(botActivity, { type: ActivityType.Custom });
+            bot.user.setActivity(botActivity, { type: ActivityType.Custom });
+
+            return console.log('Logged In!')
         }
 
         // Auth the bot
-        const auth = await fetch(`${endpoint}/auth/user`, {
+        let auth = await fetch(`${endpoint}/auth/user`, {
             method: 'GET',
             headers: {
                 'Authorization': `Basic ${Buffer.from(`${vrchat.username}:${vrchat.password}`).toString('base64')}`,
@@ -63,7 +66,7 @@ module.exports = {
             fa.question('Code : ', async (response) => {
                 fa.close();
 
-                const emailotp = await fetch(`${endpoint}/auth/twofactorauth/emailotp/verify`, {
+                auth = await fetch(`${endpoint}/auth/twofactorauth/emailotp/verify`, {
                     method: 'POST',
                     body: JSON.stringify({ code: response }),
                     headers: {
@@ -75,7 +78,7 @@ module.exports = {
 
                 const emailResponse = await emailotp.json();
 
-                cookie = emailotp.headers.get('set-cookie');
+                cookie = auth.headers.get('set-cookie');
 
                 const faToken = /twoFactorAuth=([^;]+)/.exec(cookie)?.[1];
                 const faExpire = Math.floor(new Date(/Expires=([^;]+)/.exec(cookie)?.[1]).getTime() / 1000);
@@ -87,13 +90,23 @@ module.exports = {
                 data.twofaToken = faToken;
                 data.twofaToken_expiresIn = faExpire;
                 await fs.writeFile('./data/authToken.json', JSON.stringify(data), callback => { });
-
-                setStatus(emailotp);
-                return console.log('Logged In!')
             })
-        } else {
-            setStatus(auth);
-            return console.log('Logged In!')
         }
+
+        setStatus(auth);
+
+        const readFile = await fs.readFile('./data/authToken.json', 'utf8');
+        authToken = JSON.parse(readFile).authToken;
+
+        const connection = new WebSocket(`${pipeline}/?authToken=${authToken}`);
+        console.log(connection.url)
+
+        connection.addEventListener('open', event => {
+            console.log('Connected to websocket.');
+        });
+
+        connection.addEventListener('error', error => {
+            console.error('Websocket error:', error);
+        });
     },
 };
